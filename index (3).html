@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Dispatch Scanner V3</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #f1f5f9;
+      color: #172033;
+      font-family: Arial, sans-serif;
+    }
+
+    .top { background: #14243d; color: white; padding: 18px; text-align: center; }
+    .top h2 { margin: 0 0 6px; }
+    .top small { color: #cbd5e1; }
+
+    .container { max-width: 1050px; margin: auto; padding: 14px; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px #0000000d;
+    }
+
+    h3 { margin: 0 0 14px; font-size: 17px; }
+
+    label { font-size: 13px; font-weight: bold; display: block; margin-bottom: 6px; }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      background: white;
+      font-family: inherit;
+    }
+
+    button {
+      padding: 12px 15px;
+      border: 0;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      margin: 3px;
+      font-size: 14px;
+    }
+
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .blue { background: #2563eb; color: white; }
+    .green { background: #15803d; color: white; }
+    .red { background: #dc2626; color: white; }
+    .gray { background: #e2e8f0; color: #172033; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 14px; }
+    .grid.plain { margin-bottom: 0; }
+
+    .stat { background: #eff6ff; padding: 14px; border-radius: 10px; }
+    .stat small { color: #64748b; }
+    .stat strong { display: block; font-size: 24px; margin-top: 5px; }
+
+    #reader { width: 100%; max-width: 450px; margin: 12px auto; overflow: hidden; }
+
+    .status {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: bold;
+      display: none;
+    }
+
+    .success { background: #dcfce7; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    .warning { background: #fef3c7; color: #92400e; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table { border-collapse: collapse; width: 100%; min-width: 650px; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 9px; text-align: left; }
+    th { background: #eaf0f8; white-space: nowrap; }
+
+    .hidden { display: none !important; }
+    .actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .muted { color: #64748b; font-size: 12px; }
+    .pin-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    @media (max-width: 600px) {
+      .container { padding: 9px; }
+      .card { padding: 12px; }
+      button { padding: 12px 10px; }
+      .top h2 { font-size: 20px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="top">
+  <h2>DISPATCH SCANNER V3</h2>
+  <small>ELITE ENTERPRISES | SMART DISPATCH SYSTEM</small>
+</div>
+
+<div class="container">
+
+  <!-- LOGIN -->
+  <div class="card">
+    <h3>🔐 Secure Login</h3>
+
+    <div class="pin-row">
+      <div>
+        <label for="pin">Application PIN</label>
+        <input id="pin" type="password" placeholder="Enter PIN" autocomplete="off">
+      </div>
+      <div style="display:flex;align-items:end">
+        <button class="blue" style="width:100%;margin:0 0 12px" onclick="login()">LOGIN</button>
+      </div>
+    </div>
+
+    <div id="loginStatus" class="muted">Enter your secure PIN to connect.</div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hidden">
+
+    <div class="grid">
+      <div class="stat"><small>Total Bills</small><strong id="totalBills">0</strong></div>
+      <div class="stat"><small>Total SKU Rows</small><strong id="totalSku">0</strong></div>
+      <div class="stat"><small>Total Quantity</small><strong id="totalQty">0</strong></div>
+      <div class="stat">
+        <small>System</small>
+        <strong style="font-size:17px;color:#15803d">ONLINE</strong>
+      </div>
+    </div>
+
+    <!-- SCANNER -->
+    <div class="card">
+      <h3>📷 QR / Barcode Scanner</h3>
+
+      <div id="reader"></div>
+
+      <div class="actions">
+        <button class="green" onclick="startCamera()">START CAMERA</button>
+        <button class="red" onclick="stopCamera()">STOP CAMERA</button>
+        <button class="blue" onclick="document.getElementById('photoInput').click()">📸 PHOTO SCAN</button>
+      </div>
+
+      <input id="photoInput" type="file" accept="image/*" capture="environment"
+             class="hidden" onchange="scanPhoto(this)">
+      <div id="fileReader" class="hidden"></div>
+
+      <p class="muted">
+        Live camera na khule to <b>PHOTO SCAN</b> dabavo: phone nu camera khulse, QR no photo padho.
+      </p>
+
+      <p class="muted">Mobile Camera QR Scan અથવા USB Barcode Scanner ઉપયોગ કરો.</p>
+
+      <label for="qrInput">Manual QR / Barcode Input</label>
+      <textarea id="qrInput" rows="4" placeholder="Paste complete QR data here"></textarea>
+
+      <div class="actions">
+        <button class="blue" onclick="parseManual()">PREVIEW QR</button>
+        <button class="gray" onclick="clearQR()">CLEAR</button>
+      </div>
+
+      <div id="status" class="status"></div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div id="previewCard" class="card hidden">
+      <h3>📦 Dispatch Preview</h3>
+
+      <div class="grid plain">
+        <div><label>Customer Name</label><div id="customer"></div></div>
+        <div><label>Address</label><div id="address"></div></div>
+        <div><label>Courier</label><div id="courier"></div></div>
+        <div><label>Document No</label><div id="documentNo"></div></div>
+        <div><label>Tally No</label><div id="tallyNo"></div></div>
+        <div><label>Total Qty</label><div id="total"></div></div>
+        <div><label>PKT</label><div id="pkt"></div></div>
+        <div><label>Weight</label><div id="weight"></div></div>
+      </div>
+
+      <br>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>SR No</th><th>SKU</th><th>Qty</th></tr></thead>
+          <tbody id="skuTable"></tbody>
+        </table>
+      </div>
+
+      <br>
+
+      <button id="saveBtn" class="green" onclick="saveDispatch()">SAVE DISPATCH</button>
+      <button class="gray" onclick="clearQR()">CANCEL</button>
+    </div>
+
+    <!-- LOOKUP -->
+    <div class="card">
+      <h3>🔎 Dispatch Lookup</h3>
+
+      <label for="lookupKey">Document No / Tally No</label>
+      <input id="lookupKey" placeholder="Enter Document No or Tally No">
+
+      <button class="blue" onclick="lookupDispatch()">SEARCH</button>
+
+      <div id="lookupResult"></div>
+    </div>
+
+    <!-- RECENT -->
+    <div class="card">
+      <h3>🕒 Recent Dispatch</h3>
+      <button class="gray" onclick="loadRecent()">REFRESH</button>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SR</th><th>Customer</th><th>Document No</th>
+              <th>Tally No</th><th>Courier</th><th>Total Qty</th>
+            </tr>
+          </thead>
+          <tbody id="recentTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+
+/* ============================================================
+   CONFIG
+   - Apps Script URL par kholo to WEB_APP_URL ni jarur nathi.
+   - GitHub Pages par vapro to niche tamaro /exec URL nakho.
+   ============================================================ */
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz4UKnhCM9amB2bg6uEugxDxzcH7Cmvmff3zXb_KkXRGmAffl0qM4d19Y11K8UBKj6k3w/exec';
+
+let currentRecord = null;
+let scanner = null;
+let cameraRunning = false;
+let busy = false;
+let lastScanned = '';
+
+function getPin() {
+  return document.getElementById('pin').value.trim();
+}
+
+function fmt(n) {
+  const x = Number(n);
+  return Number.isFinite(x) ? x.toLocaleString('en-IN') : (n == null ? '' : n);
+}
+
+
+// ================ API CONNECTION (works in both modes) ================
+
+function hasAppsScript() {
+  return typeof google !== 'undefined' &&
+         google.script && google.script.run &&
+         typeof google.script.run.apiRequest === 'function';
+}
+
+function api(action, extra, callback) {
+
+  const req = Object.assign({ pin: getPin(), action: action }, extra || {});
+
+  // MODE 1: page served by Apps Script itself
+  if (hasAppsScript()) {
+    google.script.run
+      .withSuccessHandler(function (res) { callback(res); })
+      .withFailureHandler(function (err) {
+        callback({ ok: false, error: (err && err.message) || String(err) });
+      })
+      .apiRequest(req);
+    return;
+  }
+
+  // MODE 2: GitHub Pages / any other host -> fetch()
+  if (!WEB_APP_URL || WEB_APP_URL.indexOf('PASTE_') === 0) {
+    callback({ ok: false, error: 'WEB_APP_URL set nathi karyo (Index.html ma upar)' });
+    return;
+  }
+
+  fetch(WEB_APP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(req)
+  })
+    .then(function (r) { return r.text(); })
+    .then(function (text) {
+      let res;
+      try {
+        res = JSON.parse(text);
+      } catch (e) {
+        callback({
+          ok: false,
+          error: 'Server e JSON na aapyo. Deploy ma "Who has access: Anyone" ' +
+                 'ane New version deploy check karo, ane URL /exec wal hovu joiye.'
+        });
+        return;
+      }
+      callback(res);
+    })
+    .catch(function (err) {
+      callback({ ok: false, error: 'Connection error: ' + (err.message || err) });
+    });
+}
+
+
+// ================ LOGIN ================
+
+function login() {
+
+  const status = document.getElementById('loginStatus');
+
+  if (!getPin()) {
+    status.textContent = 'Please enter PIN';
+    return;
+  }
+
+  status.textContent = 'Connecting...';
+
+  api('login', {}, function (res) {
+
+    if (!res || !res.ok) {
+      status.textContent = (res && res.error) || 'Login failed';
+      return;
+    }
+
+    status.textContent = 'Connected successfully';
+    document.getElementById('app').classList.remove('hidden');
+
+    loadDashboard();
+    loadRecent();
+  });
+}
+
+document.getElementById('pin').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') login();
+});
+
+
+// ================ STATUS ================
+
+function showStatus(message, type) {
+  const el = document.getElementById('status');
+  el.className = 'status ' + type;
+  el.textContent = message;
+  el.style.display = 'block';
+}
+
+
+// ================ QR PARSING ================
+
+function parseManual() {
+
+  const qr = document.getElementById('qrInput').value.trim();
+
+  if (!qr) {
+    showStatus('Please enter QR data', 'error');
+    return;
+  }
+
+  parseQR(qr);
+}
+
+
+function parseQR(qr) {
+
+  if (busy) return;
+
+  document.getElementById('qrInput').value = qr;
+
+  showStatus('Checking QR data...', 'warning');
+
+  api('parse', { qr: qr }, function (res) {
+
+    if (!res || !res.ok) {
+      currentRecord = null;
+      document.getElementById('previewCard').classList.add('hidden');
+      showStatus((res && res.error) || 'Invalid QR', 'error');
+      return;
+    }
+
+    currentRecord = res.record;
+    showPreview(currentRecord);
+    showStatus('QR verified. Review and save dispatch.', 'success');
+  });
+}
+
+
+// ================ PREVIEW ================
+
+function showPreview(rec) {
+
+  document.getElementById('previewCard').classList.remove('hidden');
+
+  document.getElementById('customer').textContent = rec.customer;
+  document.getElementById('address').textContent = rec.address;
+  document.getElementById('courier').textContent = rec.courier;
+  document.getElementById('documentNo').textContent = rec.documentNo;
+  document.getElementById('tallyNo').textContent = rec.tallyNo;
+  document.getElementById('total').textContent = fmt(rec.totalQty);
+  document.getElementById('pkt').textContent = rec.pkt;
+  document.getElementById('weight').textContent = rec.weight;
+
+  const tbody = document.getElementById('skuTable');
+  tbody.innerHTML = '';
+
+  rec.items.forEach(function (item, index) {
+
+    const tr = document.createElement('tr');
+
+    [index === 0 ? 'NEW' : '', item.sku, fmt(item.qty)].forEach(function (value) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+
+    tbody.appendChild(tr);
+  });
+}
+
+
+// ================ SAVE ================
+
+function saveDispatch() {
+
+  if (!currentRecord) {
+    showStatus('No dispatch data available', 'error');
+    return;
+  }
+
+  if (busy) return;
+
+  busy = true;
+
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = 'SAVING...';
+
+  const qr = document.getElementById('qrInput').value.trim();
+
+  api('save', { qr: qr, method: cameraRunning ? 'CAMERA' : 'MANUAL' }, function (res) {
+
+    busy = false;
+    btn.disabled = false;
+    btn.textContent = 'SAVE DISPATCH';
+
+    if (!res || !res.ok) {
+      showStatus((res && res.error) || 'Save failed', 'error');
+      return;
+    }
+
+    if (res.duplicate) {
+      showStatus('DUPLICATE! Document No or Tally No already exists.', 'error');
+      return;
+    }
+
+    if (res.saved) {
+
+      showStatus(
+        'SUCCESS! SR: ' + res.srNo +
+        ' | SKU: ' + res.skuCount +
+        ' | Total Qty: ' + fmt(res.totalQty),
+        'success'
+      );
+
+      currentRecord = null;
+      lastScanned = '';
+
+      document.getElementById('previewCard').classList.add('hidden');
+      document.getElementById('qrInput').value = '';
+
+      loadDashboard();
+      loadRecent();
+    }
+  });
+}
+
+
+// ================ CAMERA ================
+
+async function startCamera() {
+
+  if (typeof Html5Qrcode === 'undefined') {
+    showStatus('QR scanner library could not load. Check internet.', 'error');
+    return;
+  }
+
+  if (cameraRunning) return;
+
+  try {
+
+    scanner = new Html5Qrcode('reader');
+
+    await scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 260, height: 180 } },
+      function (decodedText) {
+
+        if (decodedText === lastScanned || busy) return;
+        if (currentRecord) return;
+
+        lastScanned = decodedText;
+        parseQR(decodedText);
+      },
+      function () {}
+    );
+
+    cameraRunning = true;
+    showStatus('Camera scanning active', 'success');
+
+  } catch (err) {
+
+    scanner = null;
+    showStatus('Live camera khulyu nahi (' + err + '). "PHOTO SCAN" button vapro.', 'error');
+  }
+}
+
+
+// ================ PHOTO SCAN (works even when live camera is blocked) ================
+
+function shrinkImage(file, maxSide) {
+  return new Promise(function (resolve) {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+
+    img.onload = function () {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+
+      canvas.toBlob(function (blob) {
+        resolve(blob ? new File([blob], 'scan.jpg', { type: 'image/jpeg' }) : file);
+      }, 'image/jpeg', 0.92);
+    };
+
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+
+async function scanPhoto(input) {
+
+  const file = input.files && input.files[0];
+  input.value = '';
+
+  if (!file) return;
+
+  if (typeof Html5Qrcode === 'undefined') {
+    showStatus('QR scanner library could not load. Check internet.', 'error');
+    return;
+  }
+
+  if (busy) return;
+
+  showStatus('Photo check thai che...', 'warning');
+
+  const reader = new Html5Qrcode('fileReader');
+
+  try {
+
+    let text;
+
+    try {
+      text = await reader.scanFile(await shrinkImage(file, 1600), false);
+    } catch (e1) {
+      // retry with original photo
+      text = await reader.scanFile(file, false);
+    }
+
+    currentRecord = null;
+    parseQR(text);
+
+  } catch (err) {
+
+    showStatus('QR vanchai nathi. Najik thi, saaf ane stable photo padho, ' +
+               'QR puro frame ma hovo joiye.', 'error');
+  }
+
+  try { reader.clear(); } catch (e) {}
+}
+
+
+async function stopCamera() {
+
+  if (!scanner || !cameraRunning) return;
+
+  try {
+    await scanner.stop();
+    scanner.clear();
+
+    scanner = null;
+    cameraRunning = false;
+    lastScanned = '';
+
+    showStatus('Camera stopped', 'warning');
+
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+
+// ================ USB SCANNER (Enter key) ================
+
+document.getElementById('qrInput').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    parseManual();
+  }
+});
+
+
+// ================ CLEAR ================
+
+function clearQR() {
+
+  currentRecord = null;
+  lastScanned = '';
+
+  document.getElementById('qrInput').value = '';
+  document.getElementById('previewCard').classList.add('hidden');
+  document.getElementById('status').style.display = 'none';
+}
+
+
+// ================ LOOKUP ================
+
+function lookupDispatch() {
+
+  const key = document.getElementById('lookupKey').value.trim();
+  if (!key) return;
+
+  const result = document.getElementById('lookupResult');
+  result.textContent = 'Searching...';
+
+  api('lookup', { key: key, method: 'MANUAL' }, function (res) {
+
+    result.innerHTML = '';
+
+    if (!res || !res.ok) {
+      result.textContent = (res && res.error) || 'Search failed';
+      return;
+    }
+
+    if (!res.found) {
+      result.textContent = 'No dispatch found';
+      return;
+    }
+
+    const r = res.record;
+
+    const box = document.createElement('div');
+    box.className = 'stat';
+
+    const title = document.createElement('strong');
+    title.textContent = r.customer;
+
+    const details = document.createElement('p');
+    details.textContent =
+      'Document: ' + r.documentNo +
+      ' | Tally: ' + r.tallyNo +
+      ' | Courier: ' + r.courier +
+      ' | Total Qty: ' + fmt(r.totalQty) +
+      ' | PKT: ' + r.pkt +
+      ' | Weight: ' + r.weight;
+
+    const items = document.createElement('p');
+    items.textContent = r.items.map(function (x) {
+      return x.sku + ' × ' + fmt(x.qty);
+    }).join(' | ');
+
+    box.appendChild(title);
+    box.appendChild(details);
+    box.appendChild(items);
+    result.appendChild(box);
+  });
+}
+
+document.getElementById('lookupKey').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') lookupDispatch();
+});
+
+
+// ================ DASHBOARD ================
+
+function loadDashboard() {
+
+  api('dashboard', {}, function (res) {
+
+    if (!res || !res.ok) return;
+
+    document.getElementById('totalBills').textContent = fmt(res.totalBills);
+    document.getElementById('totalSku').textContent = fmt(res.totalSkuRows);
+    document.getElementById('totalQty').textContent = fmt(res.totalQty);
+  });
+}
+
+
+// ================ RECENT ================
+
+function loadRecent() {
+
+  api('recent', {}, function (res) {
+
+    if (!res || !res.ok) return;
+
+    const tbody = document.getElementById('recentTable');
+    tbody.innerHTML = '';
+
+    res.recent.forEach(function (r) {
+
+      const tr = document.createElement('tr');
+
+      [r.srNo, r.customer, r.documentNo, r.tallyNo, r.courier, fmt(r.totalQty)]
+        .forEach(function (value) {
+          const td = document.createElement('td');
+          td.textContent = value == null ? '' : value;
+          tr.appendChild(td);
+        });
+
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+</script>
+
+</body>
+</html>
